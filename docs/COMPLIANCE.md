@@ -50,7 +50,7 @@
 | REQ-4.3 | 공개 필드·이미지 상세 | `detail` | 충족 |
 | REQ-4.4 | 비공개 특징·보관 장소·신고자 개인정보 숨김 | `sanitizeItem`, 일반 사용자 응답 | 충족 |
 | REQ-4.5 | 결과 없음 안내 | `empty`/`browse` | 충족 |
-| REQ-5.1 | Open×Stored의 동일 분류·발견일≥분실일 후보 | `generateMatches` | 충족. Recovery requested는 새 자동 후보 대상 아님 |
+| REQ-5.1 | Open×Stored의 동일 분류·발견일≥분실일 후보 | `generateMatches` | #16 제안 반영: Recovery requested도 포함, 동일 신고자 쌍 제외. 원문 그대로의 준수가 아닌 확장·변경으로 구분 |
 | REQ-5.2 | 동일 장소 우선·그룹 내 최신 발견일 순 | `data`의 매칭 정렬 | 충족 |
 | REQ-5.3 | 새 후보 발생 시 분실자 알림 | `addMatch`/`notify` | 충족. 앱 내부 알림 |
 | REQ-5.4 | 관리자 전체 후보·수동 추가·삭제 | `match`, 매칭 관리 | 충족 |
@@ -122,7 +122,7 @@
 - **finder 동작:** 2.2.6·2.7의 finder 정정·수령 표시는 합의 7로 대체.
 - **PWA:** 2.1·2.4의 WebView/스토어 발행은 합의 1로 대체.
 - **매칭 시 검색 숨김:** 3.1의 matched items 숨김 문구보다 REQ-4.2와 REQ-5.5 적용. 후보 생성만으로 숨기지 않음.
-- **매칭 대상:** REQ-5.1의 `Open`×`Stored`를 그대로 적용. `Recovery requested` 중 새 자동 매칭을 생략하는 것은 누락이 아님. 대기 신청이 모두 거절되어 Stored로 복귀하면 새 후보를 생성.
+- **매칭 대상 (#16):** REQ-5.1의 `Open`×`Stored`를 `Open`×(`Stored` 또는 `Recovery requested`)로 확장하고, REQ-6.3상 청구할 수 없는 동일 사용자의 분실·습득 신고 쌍은 제외한다. 복수 청구(REQ-6.5)를 돕는 이슈 제안이며 원문의 “모든 쌍”보다 범위를 제한하는 변경도 포함하므로 원문 그대로의 충족으로 표시하지 않는다. Appendix C TBD-4 변경 대응 지점은 `CampusService.generateMatches`와 관리자 `match`의 자격 조건이다.
 - **위험 물품 반환 장소:** 5.2.1의 비관리자 전체 비공개 문장보다 구체적인 REQ-8.2 우선. 실제 보관 장소는 계속 관리자만 조회.
 - **오인도 후 조작:** 4.7.2와 REQ-7.5 사이의 차이는 관리자 해결·정보 정정을 허용하는 REQ-7.5 적용. 정보 정정 자체는 사고를 해결하거나 비관리자 잠금을 해제하지 않는다.
 - **보관일 TBD:** REQ-9.3의 TBD-4는 부록 C의 매칭 기준을 가리키는 잘못된 번호. 보관 30일·Open 신고 90일·완료 기록 180일을 설정 가능한 시연 기본값으로 적용.
@@ -150,3 +150,67 @@
 - Linux, Node.js v24.22.1: `node --test tests/backend.test.mjs tests/ui.test.mjs tests/review.test.mjs tests/acceptance.test.mjs` **33개 통과**. 손상·형식 불일치·크기 초과 이미지 거부, 정상 정적·애니메이션 이미지 유지, 실패 시 무변경, 비동기 검증 중 권한 회수·동시 정정을 포함한다.
 - `PLAYWRIGHT_MODULE=<임시 설치 경로>/node_modules/playwright/index.mjs BROWSER_EXECUTABLE=/usr/bin/chromium node scripts/browser-test.mjs` 통과. Chromium 156.0.8078.73에서 로그인 오류 표시·접근 거부, 사고 처리 중 정정·잠금 유지, 세션 만료 피드백을 확인했다. 브라우저 시나리오 9개, pageerror 없음. `test-results/browser/login-error.png`와 `incident-correction.png`를 직접 확인했다.
 - 이번 실행은 해당 회귀 및 브라우저 시나리오 검증이며, 저장소 단독 테스트·부하·다른 브라우저·실기기 검증을 새로 수행한 기록은 아니다.
+
+### 2026-11-28 · 이슈별 단위·통합·E2E UX 검증
+
+원본 `Team10_SRS.pdf`의 기능 요구사항, §3.1/3.4, §5.2–5.5와 Appendix C를 다시 대조했다. #16은 원문 REQ-5.1을 그대로 구현한 누락 수정이 아니라 이슈의 개선 제안을 반영한 변경이다. #19 신원 자동 입력과 #28 개별 읽음 처리도 SRS 외 UX 확장으로 구분한다.
+
+| 이슈 / SRS 근거 | 검증 경로 및 확인한 계약 |
+| --- | --- |
+| #16 · REQ-5.1–5.5, REQ-6.3/6.5, §5.5.4 | `tests/matching.test.mjs`: 분류·날짜 경계, 두 생성 경로, 상태·사고 잠금·동일 신고자 제외, 정렬, 복수 청구와 소유권 불변, 알림 중복 방지, 관리자 수동 연결 권한, 서버 재시작 후 영속성. E2E: Recovery requested 후보와 동일 신고자 제외 화면 |
+| #19 · REQ-6.1/6.6/6.12, §5.3.3 | `tests/ui.test.mjs`: 이름·이메일 HTML 이스케이프, 신원 수정 가능, 비밀 증빙은 빈 필수값 유지. E2E: 입력 수정 후 관리자 심사에 전달되고 습득자에게는 비공개 |
+| #28 · REQ-5.3/6.4, §3.4.1/5.3.2/5.3.3/5.4.2/5.5.6 | `tests/notifications.test.mjs`, `tests/backend.test.mjs`, `tests/ui.test.mjs`: 단일 읽음 격리·반복 요청·재개방 영속성, 타인/비로그인/없는 ID 거부, 만료·DB 쓰기 실패 롤백, UI 실패 안내와 재시도. E2E: 물품 알림과 물품 없는 문의 알림 각각 두 개 중 하나만 읽고 새로고침 후 유지 |
+| #23 · REQ-7.5, §5.2.3 | 서비스 회귀: 모든 활성 관리자에게 사고 알림, 중복 사고 거부, 차단 관리자에게 해결 알림 미전달. E2E: 두 관리자의 실제 알림 화면, 관리자 정정 중 사용자 잠금 유지, 해결 후 수령 장소 접근 복구 |
+| #27 · REQ-9.3–9.5, §5.5.5/5.5.6 | HTTP 회귀: 기한 전/후 경계, 승인된 물품 처분 금지, 일반 사용자 폐기·삭제 금지, 처분 후 공개 목록 제외. E2E: 설정 저장, 주입된 서버 시계만 3일 진행, 미수령 표시·폐기·기부·오래된 분실 신고 삭제와 재조회 |
+| #5/#10/#13 · REQ-1.4/3.2/3.8 | 기존 로그인 거부·손상 WebP 포함 디코딩·사고 중 관리자 정정 회귀 재실행. E2E: 로그인 오류 유지 및 사고 정정 후 잠금 보존 |
+
+Linux, Node.js v24.22.1에서 다음 단위·통합·호출자 회귀 **60개 모두 통과**(신규 16개):
+
+```sh
+node --test tests/matching.test.mjs tests/notifications.test.mjs tests/backend.test.mjs tests/ui.test.mjs tests/acceptance.test.mjs tests/storage.test.mjs tests/review.test.mjs
+```
+
+Python venv `/tmp/campus-found-playwright-venv`에 Playwright 1.65.2를 설치했다. npm 의존성은 변경하지 않았다. `PLAYWRIGHT_MODULE`은 Python 패키지의 `driver/package/index.mjs`를 가리키며 `BROWSER_ENGINE`으로 엔진을 선택한다.
+
+| 엔진 | 버전 | SRS 매핑 UX 시나리오 | pageerror |
+| --- | --- | --- | --- |
+| Chromium | 159.0.8154.6 | 17개 통과 | 0 |
+| Firefox | 159.0 | 17개 통과 | 0 |
+| WebKit | 27.2 | 17개 통과 | 0 |
+
+세 엔진에서 실제 양식·버튼을 통해 신고, 관리자 심사·인도·사고 해결·보관 정리를 수행했다. 키보드 알림/검색, 복합 검색·결과 없음, 필수값 포커스, 390px 터치 양식 제출, 320/390/768px 가로 넘침, 오프라인 제출 실패 후 입력 보존·재전송, 서비스 워커의 API 비캐시도 확인했다. 영속성은 HTTP 조회와 새로고침으로 검사했으며 DOM이나 업무 상태를 조작해 성공을 만들지 않았다. Chromium의 신원 심사·알림 읽음·보관 관리·모바일 양식, Firefox의 모바일 양식·두 번째 관리자 사고 알림 스크린샷을 직접 확인했다. 엔진별 실행 결과와 이미지: `test-results/browser/{chromium,firefox,webkit}/`.
+
+Arch Linux에서 WebKit의 Ubuntu 빌드에 필요한 ICU 74가 없어 첫 실행은 시작 전에 실패했다. [Ubuntu 공식 libicu74 패키지](https://archive.ubuntu.com/ubuntu/pool/main/i/icu/libicu74_74.2-1ubuntu3.1_amd64.deb)를 `/tmp/campus-found-webkit-libs`에만 풀었다. 시스템 라이브러리나 Playwright 배포 파일은 변경하지 않았다. WebKit 래퍼가 `LD_LIBRARY_PATH`를 덮어쓰므로 다음 환경으로 성공했다:
+
+```sh
+PLAYWRIGHT_MODULE=/tmp/campus-found-playwright-venv/lib/python3.14/site-packages/playwright/driver/package/index.mjs BROWSER_ENGINE=chromium npm run test:browser
+# Firefox: 같은 PLAYWRIGHT_MODULE과 BROWSER_ENGINE=firefox
+# WebKit: 같은 PLAYWRIGHT_MODULE, BROWSER_ENGINE=webkit, 그리고 아래 LD_PRELOAD
+# LD_PRELOAD=/tmp/campus-found-webkit-libs/usr/lib/x86_64-linux-gnu/libicudata.so.74.2:/tmp/campus-found-webkit-libs/usr/lib/x86_64-linux-gnu/libicuuc.so.74.2:/tmp/campus-found-webkit-libs/usr/lib/x86_64-linux-gnu/libicui18n.so.74.2
+```
+
+§5.1.1의 제한된 응답시간 smoke: `LOAD_REQUESTS=20 LOAD_CONCURRENCY=2 node scripts/load-test.mjs` **20/20 성공**, 조회 평균 3.33ms·등록 평균 6.39ms로 시연 임계값 통과. 소량 입력이며 운영 규모나 학기 SLA 증거가 아니다.
+
+한계: 브라우저 **엔진** 검증으로 정식 Chrome/Edge/Safari 전부의 인증을 뜻하지 않는다. Firefox는 `isMobile` 대신 390px viewport+touch를 사용했다. 실기기 카메라·홈 화면 설치, 실제 학교 인증/외부 메일 전달, 원격 TLS 배포와 학기 가용성은 이번 검사에 포함되지 않는다. 보관 기한은 합의 확정값이 아니라 설정된 시연 정책이며 TBD-3 및 잘못된 REQ-9.3의 TBD 번호는 계속 구분한다.
+
+### 2026-11-28 · UI 문구 및 화면 정리
+
+- §3.1/§5.4.1에 맞춰 검색·분실 신고·습득 신고를 첫 화면에 배치했다. 홍보 배너, 영문 슬로건, 반복 브랜드 문구, 장식 일러스트와 불필요한 움직임을 제거했다.
+- REQ-4.3의 물품 이미지는 등록된 사진만 표시한다. 사진이 없으면 `사진 없음`으로 명시하고 물품명에서 추정한 그림을 보여주지 않는다.
+- 로그인은 단일 양식으로 정리하고 시연 계정 선택은 펼침 항목에 둔다. 검색 필드에 표시 라벨을 추가하고 본문·상태·도움말의 가독성을 높였다. PWA 이름과 아이콘도 화면 표기와 일치시켰다.
+- 최종 코드 수정 후 `node --test tests/ui.test.mjs` **12개 통과**. 누락 사진/실제 이미지 구분 회귀를 추가했다. 기존 `test:browser`의 SRS 매핑 시나리오 **17개씩 Chromium/Firefox/WebKit 모두 통과**, pageerror 없음.
+- 로그인과 데스크톱 검색 화면을 브라우저에서 직접 확인하고, 모바일 목록·스크롤 양식·관리자 심사 화면의 스크린샷을 검토했다. 백엔드 업무 규칙과 권한은 변경하지 않았다.
+
+### 사용자 시연 피드백 · 매칭 안내 문구
+
+- 관리자 매칭 화면의 소유권 확정 관련 면책 문구와 일반 사용자 화면의 중복 안내 배너를 제거했다. REQ-5.5의 소유권 분리 규칙과 관리자 승인 절차는 변경하지 않았다.
+- REQ-1.1은 이메일 인증을 요구하지만 화면에 표시하는 시연 코드를 요구하지는 않는다. 현재 제공자는 기록된 고객 합의 3의 데모 인증 범위에 해당한다. REQ-3.6/3.7 및 REQ-6.6은 실물 검사 시 기록한 비공개 식별 특징과 신청 증빙 비교를 명시하므로 해당 필드는 유지했다.
+- 코드 검토상 세션 쿠키는 8시간 유지되고 서버 재시작 시 메모리 세션이 사라진다. Chrome의 여러 시크릿 창은 하나의 쿠키 저장소를 공유하므로 독립 역할 세션이 아니다. 사용자가 보고한 새로고침 로그아웃의 정확한 원인은 확정하지 않았으며 해결했다고 기록하지 않는다.
+- 문구 제거 후 `node --test tests/ui.test.mjs` 12개 통과. 사용자 데이터와 분리된 임시 서버에서 일반 사용자·관리자 매칭 화면을 직접 열어 안내 배너가 없고 후보 조회·관리 버튼이 유지되는 것을 확인했다. 자동 매칭 생성이나 사용자가 보고한 세션 문제를 다시 재현한 검사는 아니다.
+
+### 사용자 시연 피드백 · 가입 비밀번호 확인
+
+- 회원가입에 필수 `비밀번호 확인` 입력을 추가했다. 두 비밀번호가 다르면 파일 읽기나 가입 API 요청 전에 오류를 표시하고 확인란에 포커스를 둔다. 기존 입력과 첨부 파일은 유지한다. 확인값은 UX 검증용이며 기존 가입 API 계약은 변경하지 않는다.
+- 가입 재신청·이의 신청은 SRS에 명시된 흐름이 아니므로 사용자 결정에 따라 추가하지 않았다. 원문이 재신청을 명시적으로 금지한다는 뜻은 아니며, 기존 승인·거절 상태와 중복 이메일 처리는 유지한다.
+- 오류 메시지는 모달의 고정 헤더 아래에 보이도록 스크롤 여백을 둔다. 모바일 화면에서 확인란 포커스와 오류 메시지가 함께 보이는지 브라우저의 실제 요소 위치와 스크린샷으로 확인했다.
+- 검증: `node --test tests/ui.test.mjs` 12개 통과. 최종 코드 변경 후 `npm run test:browser`를 Chromium·Firefox·WebKit에서 각각 실행해 SRS 추적 시나리오 18개씩 통과했고 페이지 오류는 없었다. 비밀번호 불일치 시 업로드·가입 요청이 없고 입력·파일이 유지되며, 값을 수정한 뒤 실제 가입과 외부 사용자 승인 흐름이 진행되는 것을 확인했다. 모바일 검증은 뷰포트 에뮬레이션이며 실기기 검증은 아니다.

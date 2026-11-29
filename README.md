@@ -1,6 +1,10 @@
 # Campus Found · KAIST 분실물 센터
 
+현재 릴리스: [v0.1.0](https://github.com/c3686336/Campus-lost-and-found/releases/tag/v0.1.0).
+
 분실 신고 → 습득물 접수 → 매칭 → 반환 신청 → 관리자 소유권 확인 → 인도를 지원하는 시연용 PWA입니다. Linux와 Node.js 24 이상을 실행 기준으로 하며 유료 서비스나 앱스토어 계정 없이 실행합니다. 업로드 이미지의 실제 디코딩 검증에는 `sharp`를 사용합니다.
+
+화면은 검색과 분실·습득 신고를 우선 배치합니다. 등록 사진이 없으면 `사진 없음`으로 표시하고, 물품을 추측한 일러스트는 사용하지 않습니다. 로그인·목록·관리자 화면은 같은 글자 크기, 명시적인 필드명과 상태 표시를 사용합니다.
 
 ## 실행
 
@@ -34,6 +38,10 @@ HTTPS를 종료하는 프록시 뒤에서 시연할 때는 `PUBLIC_ORIGIN=https:
 
 이 계정과 예제 물품은 새 데이터베이스를 처음 실행할 때 생성됩니다. 저장 내용은 서버를 재시작해도 유지됩니다. 시연 계정은 공개된 테스트 계정이므로 실제 개인정보나 실제 신분증을 넣지 마세요.
 
+회원가입에는 **비밀번호 확인**이 필요합니다. 두 값이 다르면 입력 내용을 유지한 채 확인란으로 이동하며, 일치하기 전에는 가입 요청을 보내지 않습니다.
+
+로그인 쿠키의 유효기간은 8시간이며, 새로고침 뒤에도 인증을 유지하는 것이 의도된 동작입니다. 세션은 서버 메모리에 있으므로 서버 재시작 후에는 다시 로그인해야 합니다. 같은 브라우저 프로필의 창은 로그인 쿠키를 공유합니다. [Chrome의 여러 시크릿 창도 하나의 시크릿 세션을 공유](https://support.google.com/chrome/answer/95464?hl=en)하므로 역할별 테스트에는 별도 프로필 또는 서로 다른 브라우저를 사용하세요. 시크릿 창 하나에서 로그아웃하거나 계정을 바꾸면 다른 시크릿 창에도 영향을 줍니다. `localhost`와 `127.0.0.1`은 쿠키가 분리되는 서로 다른 호스트이므로 테스트 중 접속 주소도 유지하세요.
+
 KAIST 이메일 가입은 데모 확인 코드로 이메일 확인 절차를 시연합니다. KAIST 이메일이 없는 교내 구성원은 증빙 문서(PDF 또는 이미지)를 제출하고 관리자 승인을 받은 뒤 로그인합니다. 실제 메일 발송·학교 시스템 연동은 `lib/identity-provider.mjs`의 제공자 구현으로 교체할 수 있습니다. 이는 신원 확인의 인터페이스를 구현한 시연이며, 실제 외부 인증 기관과 연결되지는 않습니다.
 
 ## 합의된 범위
@@ -45,7 +53,7 @@ KAIST 이메일 가입은 데모 확인 코드로 이메일 확인 절차를 시
 - 학기 중 가용성 95%는 제외하고 기능 및 간단한 부하 테스트로 검증합니다.
 - 습득자는 습득 신고만 합니다. 장소 변경, 정보 정정, 검사, 반환 승인 및 인도 확인은 관리자 권한입니다.
 
-문서에서 미정이던 습득물 보관 기간은 30일, Open 분실 신고 보관 기간은 90일, 완료 데이터 보존 기간은 180일로 초기 설정했습니다. 관리자 화면에서 바꿀 수 있습니다. 자동 매칭은 같은 분류이며 발견 날짜가 분실 날짜 이상인 후보를 생성하고, 동일 장소 우선·최신 발견 순으로 표시합니다. 위험 물품은 표시를 통해 별도 처리하고 승인된 신청자에게만 지정 반환 장소를 공개합니다.
+문서에서 미정이던 습득물 보관 기간은 30일, Open 분실 신고 보관 기간은 90일, 완료 데이터 보존 기간은 180일로 초기 설정했습니다. 관리자 화면에서 바꿀 수 있습니다. 자동 매칭은 같은 분류이며 발견 날짜가 분실 날짜 이상인 Stored/Recovery requested 습득물 후보를 생성하고, 같은 사용자의 분실·습득 신고 쌍은 제외하며, 동일 장소 우선·최신 발견 순으로 표시합니다. 위험 물품은 표시를 통해 별도 처리하고 승인된 신청자에게만 지정 반환 장소를 공개합니다.
 
 PWA는 정적 화면 파일만 오프라인에 보관합니다. 로그인, 신고, 조회·수정에는 서버 연결이 필요하며, 개인정보나 API 응답은 서비스 워커에 저장하지 않습니다. localhost는 브라우저의 보안 컨텍스트로 PWA 설치를 지원합니다. 다른 기기에서 접속하는 임시 시연 환경은 HTTPS가 필요하며, 실제 HTTPS 호스팅과 휴대폰 설치 검증은 별도 환경에서 수행해야 합니다.
 
@@ -74,11 +82,18 @@ node scripts/load-test.mjs
 ```sh
 # Playwright가 설치된 개발 환경에서
 npm run test:browser
-# 외부 테스트 도구를 사용할 경우 모듈/브라우저 경로 지정 가능
-# PLAYWRIGHT_MODULE=/absolute/path/playwright/index.mjs BROWSER_EXECUTABLE=/path/to/chrome npm run test:browser
+# Python venv를 사용하면 앱의 npm 의존성을 바꾸지 않고 설치 가능
+python -m venv /tmp/campus-found-playwright-venv
+/tmp/campus-found-playwright-venv/bin/python -m pip install playwright
+/tmp/campus-found-playwright-venv/bin/python -m playwright install chromium
+PLAYWRIGHT_MODULE=$(/tmp/campus-found-playwright-venv/bin/python -c 'import pathlib,playwright; print(pathlib.Path(playwright.__file__).parent / "driver/package/index.mjs")') npm run test:browser
+# 외부 Chrome 실행 파일은 BROWSER_EXECUTABLE=/path/to/chrome로 지정 가능
+# 다른 엔진도 같은 시나리오로 검사할 경우
+# /tmp/campus-found-playwright-venv/bin/python -m playwright install firefox webkit
+# 위 PLAYWRIGHT_MODULE과 함께 BROWSER_ENGINE=firefox 또는 BROWSER_ENGINE=webkit 지정
 ```
 
-브라우저 검증은 격리된 데이터와 프로필을 사용합니다. 가입·문서 심사·사진 신고·반환 승인·장소 열람·인도·입력 유지·모바일 너비·오프라인 화면을 검사하고 `test-results/browser`에 스크린샷과 결과를 저장합니다.
+브라우저 검증은 격리된 데이터와 프로필을 사용합니다. 가입·문서 심사·사진 신고·반환 승인·장소 열람·인도·입력 유지·모바일 너비·오프라인 화면을 검사하고 `test-results/browser/<engine>/`에 SRS 요구사항별 결과와 스크린샷을 저장합니다. 2026-11-28 실행 결과 및 Arch Linux의 WebKit ICU 의존성 처리 방법은 `docs/COMPLIANCE.md`의 검증 기록을 참조하세요.
 
 GitHub Actions의 `.github/workflows/ci.yml`은 `main` push, `main` 대상 pull request, 수동 실행에서 Ubuntu 24.04·Node.js 24로 `npm test`, `npm run test:load`, `npm run test:browser`를 실행합니다. Chromium과 고정 버전의 Playwright는 CI에서 별도로 설치하며, 브라우저 스크린샷·결과는 `browser-results` 아티팩트로 7일간 보관합니다. 기본 토큰 권한은 저장소 읽기 전용입니다.
 
